@@ -1,3 +1,174 @@
-#include <trigger_engine.h>
+#include <stdexcept>
+#include <algorithm>
+#include <cstdlib>
+
+#include <unordered_map>
+
+#include "trigger_engine.h"
 
 
+TriggerEngine::TriggerEngine(const std::vector<int>& opening_prices) {
+    for (int price : opening_prices) {
+        if (price <= 0) {
+            throw std::invalid_argument("Every Opening Price must be positive.");
+        }
+    }
+
+    prices = opening_prices;
+    waiting_lists.resize(opening_prices.size());
+}
+
+std::optional<RejectionReason>
+TriggerEngine::find_problem(const std::vector<Condition>& conditions) const {
+    // No conditions.
+    if (conditions.size() == 0) {
+        return RejectionReason::NoConditions;
+    }
+
+    for (const Condition& condition : conditions) {
+        // Out-of-bounds Stock ID.
+        if (condition.stock_id < 0 || condition.stock_id >= static_cast<int>(prices.size())) {
+            return RejectionReason::UnknownStock;
+        }
+
+        // Unrealistic Price Level.
+        if (condition.price_level <= 0) {
+            return RejectionReason::InvalidPriceLevel;
+        }
+    }
+
+    // Conflicting conditions occur when for the SAME stock, the 'dipping bid's' price level is lower than 'rising bid's' price level.
+
+    // Conflicting conditions not possible when there is only one condition.
+    if (conditions.size() == 1) return std::nullopt;
+
+    // Stock index to 'true': {Lowest Price Level} and 'false': {Highest Price Level}.
+    std::unordered_map<int, std::pair<int, int>> stockToPair;
+
+    for (const Condition& condition : conditions) {
+        if (condition.is_below) {
+            if (stockToPair.find(condition.stock_id) == stockToPair.end()) {
+                stockToPair[condition.stock_id].first = condition.price_level;
+                stockToPair[condition.stock_id].second = 0;
+            }
+            else {
+                if (stockToPair[condition.stock_id].first == 0) {
+                    stockToPair[condition.stock_id].first = condition.price_level;
+                }
+                else {
+                    stockToPair[condition.stock_id].first = std::min(condition.price_level, stockToPair[condition.stock_id].first);
+                }
+            }
+        }
+        else {
+            if (stockToPair.find(condition.stock_id) == stockToPair.end()) {
+                stockToPair[condition.stock_id].first = 0;
+                stockToPair[condition.stock_id].second = condition.price_level;
+            }
+            else {
+                if (stockToPair[condition.stock_id].second == 0) {
+                    stockToPair[condition.stock_id].second = condition.price_level;
+                }
+                else {
+                    stockToPair[condition.stock_id].second = std::max(condition.price_level, stockToPair[condition.stock_id].second);
+                }
+            }
+        }
+    }
+
+    for (auto& [stock_id, pair] : stockToPair) {
+        if (pair.first > 0 && pair.second > 0) {
+            if (pair.first < pair.second) {
+                return RejectionReason::ConflictingConditions;
+            }
+        }
+    }
+
+    return std::nullopt;
+}
+
+bool
+TriggerEngine::is_true(const Condition& condition) const {
+    if (condition.is_below) {
+        if (prices[condition.stock_id] <= condition.price_level) {
+            return true;
+        }
+        return false;
+    }
+    else {
+        if (prices[condition.stock_id] >= condition.price_level) {
+            return true;
+        }
+        return false;
+    }
+}
+
+std::optional<int>
+TriggerEngine::find_farthest_false_condition(const std::vector<Condition>& conditions) const {
+    int return_index = -1;
+    double max_percentage = -1.0;
+
+    for (int i = 0; i < static_cast<int>(conditions.size()); ++i) {
+        const Condition& condition = conditions[i];
+        if (!is_true(condition)) {
+            double percentage = std::abs(1 - (double)prices[condition.stock_id] / condition.price_level) * 100;
+            if (percentage > max_percentage) {
+                max_percentage = percentage;
+                return_index = i;
+            }
+        }
+    }
+
+    if (return_index == -1 || max_percentage == -1.0) {
+        return std::nullopt;
+    }
+
+    return return_index;
+}
+
+void
+TriggerEngine::add_to_waiting_list(const Condition& false_condition, int instruction_id) {
+    if (false_condition.is_below) {
+        waiting_lists[false_condition.stock_id].waiting_to_fall.insert({false_condition.price_level, instruction_id});
+    }
+    else {
+        waiting_lists[false_condition.stock_id].waiting_to_rise.insert({false_condition.price_level, instruction_id});
+    }
+}
+
+Reply
+TriggerEngine::add_instruction(int user_id, const std::vector<Condition>& conditions) {
+    Instruction instruction;
+    instruction.id = static_cast<int>(instructions.size());
+    instruction.user_id = user_id;
+    instruction.conditions = conditions;
+
+    std::optional<RejectionReason> problem = find_problem(conditions);
+    if (problem != std::nullopt) {
+        return Instruction_Rejected{user_id, *problem};
+    }
+
+    // Add only valid instructions.
+    instructions.push_back(instruction);
+
+    Instruction& saved_instruction = instructions.back();
+
+    std::optional<int> false_condition_index = find_farthest_false_condition(conditions);
+    if (false_condition_index == std::nullopt) {
+        saved_instruction.status = Status::Triggered;
+        return Instruction_Triggered{user_id, instruction.id};
+    }
+
+    saved_instruction.waiting_condition = false_condition_index;
+    saved_instruction.status = Status::Waiting;
+
+    const Condition& false_condition = conditions[*false_condition_index];
+    add_to_waiting_list(false_condition, instruction.id);
+
+    return Instruction_Accepted{user_id, instruction.id};
+}
+
+Instruction
+TriggerEngine::get_instruction(int instruction_id) const {
+    return instructions[instruction_id];
+}

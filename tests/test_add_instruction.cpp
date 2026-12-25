@@ -63,7 +63,7 @@ void expect_triggered(const std::vector<Condition> &conditions)
 
 TEST(AddInstruction, WaitsOnTheFarthestFalseConditionInPercent)
 {
-    // Reliance is 1.33% away and Nifty is 1.24% away, although Nifty is farther in rupees.
+    // Reliance is 1.32% away and Nifty is 1.26% away, although Nifty is farther in rupees.
     Condition reliance = {RELIANCE, 152000, AT_OR_ABOVE};
     Condition nifty = {NIFTY, 2390000, AT_OR_BELOW};
 
@@ -73,7 +73,7 @@ TEST(AddInstruction, WaitsOnTheFarthestFalseConditionInPercent)
 
 TEST(AddInstruction, WaitsOnAFallingConditionWhenItIsTheFarthest)
 {
-    // Reliance must fall by 6.67% and Nifty must rise by 0.41%.
+    // Reliance is 7.14% away and Nifty is 0.41% away.
     Condition reliance = {RELIANCE, 140000, AT_OR_BELOW};
     Condition nifty = {NIFTY, 2430000, AT_OR_ABOVE};
 
@@ -81,14 +81,14 @@ TEST(AddInstruction, WaitsOnAFallingConditionWhenItIsTheFarthest)
     expect_waiting_on({nifty, reliance}, 1);
 }
 
-TEST(AddInstruction, MeasuresThePercentageFromTheCurrentPrice)
+TEST(AddInstruction, MeasuresThePercentageFromThePriceLevel)
 {
-    // Reliance is 100% of its Price away and Nifty is 58.7% of its Price away.
+    // Reliance is 50% of its Price Level away and Nifty is 142% of its Price Level away.
     Condition reliance = {RELIANCE, 300000, AT_OR_ABOVE};
     Condition nifty = {NIFTY, 1000000, AT_OR_BELOW};
 
-    expect_waiting_on({reliance, nifty}, 0);
-    expect_waiting_on({nifty, reliance}, 1);
+    expect_waiting_on({reliance, nifty}, 1);
+    expect_waiting_on({nifty, reliance}, 0);
 }
 
 TEST(AddInstruction, NeverWaitsOnATrueCondition)
@@ -145,6 +145,16 @@ TEST(AddInstruction, RejectsConditionsThatCanNeverBeTrueTogether)
 
     expect_rejected({at_or_above_1600, at_or_below_1400}, RejectionReason::ConflictingConditions);
     expect_rejected({at_or_below_1400, at_or_above_1600}, RejectionReason::ConflictingConditions);
+}
+
+TEST(AddInstruction, FindsAConflictAmongManyConditionsOnOneStock)
+{
+    Condition at_or_above_1400 = {RELIANCE, 140000, AT_OR_ABOVE};
+    Condition at_or_above_1600 = {RELIANCE, 160000, AT_OR_ABOVE};
+    Condition at_or_below_1500 = {RELIANCE, 150000, AT_OR_BELOW};
+
+    expect_rejected({at_or_above_1400, at_or_above_1600, at_or_below_1500}, RejectionReason::ConflictingConditions);
+    expect_rejected({at_or_above_1600, at_or_above_1400, at_or_below_1500}, RejectionReason::ConflictingConditions);
 }
 
 TEST(AddInstruction, AcceptsARangeOnOneStock)
