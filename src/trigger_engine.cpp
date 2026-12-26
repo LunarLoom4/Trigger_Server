@@ -20,7 +20,7 @@ TriggerEngine::TriggerEngine(const std::vector<int>& opening_prices) {
 }
 
 std::optional<RejectionReason>
-TriggerEngine::find_problem(const std::vector<Condition>& conditions) const {
+TriggerEngine::find_problem_in_conditions(const std::vector<Condition>& conditions) const {
     // No conditions.
     if (conditions.size() == 0) {
         return RejectionReason::NoConditions;
@@ -89,7 +89,7 @@ TriggerEngine::find_problem(const std::vector<Condition>& conditions) const {
 }
 
 bool
-TriggerEngine::is_true(const Condition& condition) const {
+TriggerEngine::is_condition_true(const Condition& condition) const {
     if (condition.is_below) {
         if (prices[condition.stock_id] <= condition.price_level) {
             return true;
@@ -111,7 +111,7 @@ TriggerEngine::find_farthest_false_condition(const std::vector<Condition>& condi
 
     for (int i = 0; i < static_cast<int>(conditions.size()); ++i) {
         const Condition& condition = conditions[i];
-        if (!is_true(condition)) {
+        if (!is_condition_true(condition)) {
             double percentage = std::abs(1 - (double)prices[condition.stock_id] / condition.price_level) * 100;
             if (percentage > max_percentage) {
                 max_percentage = percentage;
@@ -137,43 +137,6 @@ TriggerEngine::add_to_waiting_list(const Condition& false_condition, int instruc
     }
 }
 
-Reply
-TriggerEngine::add_instruction(int user_id, const std::vector<Condition>& conditions) {
-    Instruction instruction;
-    instruction.id = static_cast<int>(instructions.size());
-    instruction.user_id = user_id;
-    instruction.conditions = conditions;
-
-    std::optional<RejectionReason> problem = find_problem(conditions);
-    if (problem != std::nullopt) {
-        return Instruction_Rejected{user_id, *problem};
-    }
-
-    // Add only valid instructions.
-    instructions.push_back(instruction);
-
-    Instruction& saved_instruction = instructions.back();
-
-    std::optional<int> false_condition_index = find_farthest_false_condition(conditions);
-    if (false_condition_index == std::nullopt) {
-        saved_instruction.status = Status::Triggered;
-        return Instruction_Triggered{user_id, instruction.id};
-    }
-
-    saved_instruction.waiting_condition = false_condition_index;
-    saved_instruction.status = Status::Waiting;
-
-    const Condition& false_condition = conditions[*false_condition_index];
-    add_to_waiting_list(false_condition, instruction.id);
-
-    return Instruction_Accepted{user_id, instruction.id};
-}
-
-Instruction
-TriggerEngine::get_instruction(int instruction_id) const {
-    return instructions[instruction_id];
-}
-
 bool
 TriggerEngine::trigger_or_wait(int instruction_id) {
     Instruction& instruction = instructions[instruction_id];
@@ -193,6 +156,33 @@ TriggerEngine::trigger_or_wait(int instruction_id) {
     add_to_waiting_list(false_condition, instruction.id);
 
     return false;
+}
+
+Reply
+TriggerEngine::add_instruction(int user_id, const std::vector<Condition>& conditions) {
+    Instruction instruction;
+    instruction.id = static_cast<int>(instructions.size());
+    instruction.user_id = user_id;
+    instruction.conditions = conditions;
+
+    std::optional<RejectionReason> problem = find_problem_in_conditions(conditions);
+    if (problem != std::nullopt) {
+        return Instruction_Rejected{user_id, *problem};
+    }
+
+    // Add only valid instructions.
+    instructions.push_back(instruction);
+
+    if (trigger_or_wait(instruction.id)) {
+        return Instruction_Triggered{user_id, instruction.id};
+    }
+
+    return Instruction_Accepted{user_id, instruction.id};
+}
+
+Instruction
+TriggerEngine::get_instruction(int instruction_id) const {
+    return instructions[instruction_id];
 }
 
 std::vector<Instruction_Triggered>
@@ -250,4 +240,45 @@ TriggerEngine::change_price(int stock_id, int new_price) {
     }
 
     return triggered_instructions;
+}
+
+void
+TriggerEngine::remove_from_waiting_list(const Condition& false_condition, int instruction_id) {
+    if (false_condition.is_below) {
+        waiting_lists[false_condition.stock_id].waiting_to_fall.erase({false_condition.price_level, instruction_id});
+    }
+    else {
+        waiting_lists[false_condition.stock_id].waiting_to_rise.erase({false_condition.price_level, instruction_id});
+    }
+}
+
+Reply
+TriggerEngine::cancel_instruction(int user_id, int instruction_id) {
+    if (instruction_id < 0 || instruction_id >= static_cast<int>(instructions.size())) {
+        return Cancellation_Refused{user_id, instruction_id, CancelRefusalReason::NonExistingInstruction};
+    }
+
+    Instruction& instruction = instructions[instruction_id];
+
+    if (instruction.user_id != user_id) {
+        return Cancellation_Refused{user_id, instruction_id, CancelRefusalReason::NonExistingInstruction};
+    }
+
+    if (instruction.status == Status::Triggered) {
+        return Cancellation_Refused{user_id, instruction_id, CancelRefusalReason::AlreadyTriggered};
+    }
+
+    if (instruction.status == Status::Cancelled) {
+        return Cancellation_Refused{user_id, instruction_id, CancelRefusalReason::AlreadyCancelled};
+    }
+
+    if (instruction.waiting_condition.has_value()) {
+        const Condition& condition = instruction.conditions[*instruction.waiting_condition];
+        remove_from_waiting_list(condition, instruction_id);
+    }
+
+    instruction.waiting_condition = std::nullopt;
+    instruction.status = Status::Cancelled;
+
+    return Cancellation_Successful{user_id, instruction_id};
 }

@@ -149,12 +149,12 @@ TEST(AddInstruction, RejectsConditionsThatCanNeverBeTrueTogether)
 
 TEST(AddInstruction, FindsAConflictAmongManyConditionsOnOneStock)
 {
-    Condition at_or_above_1400 = {RELIANCE, 140000, AT_OR_ABOVE};
-    Condition at_or_above_1600 = {RELIANCE, 160000, AT_OR_ABOVE};
-    Condition at_or_below_1500 = {RELIANCE, 150000, AT_OR_BELOW};
+    Condition at_or_below_1400 = {RELIANCE, 140000, AT_OR_BELOW};
+    Condition at_or_below_1600 = {RELIANCE, 160000, AT_OR_BELOW};
+    Condition at_or_above_1500 = {RELIANCE, 150000, AT_OR_ABOVE};
 
-    expect_rejected({at_or_above_1400, at_or_above_1600, at_or_below_1500}, RejectionReason::ConflictingConditions);
-    expect_rejected({at_or_above_1600, at_or_above_1400, at_or_below_1500}, RejectionReason::ConflictingConditions);
+    expect_rejected({at_or_below_1400, at_or_below_1600, at_or_above_1500}, RejectionReason::ConflictingConditions);
+    expect_rejected({at_or_below_1600, at_or_below_1400, at_or_above_1500}, RejectionReason::ConflictingConditions);
 }
 
 TEST(AddInstruction, AcceptsARangeOnOneStock)

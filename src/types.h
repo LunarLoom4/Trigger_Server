@@ -64,4 +64,26 @@ struct Instruction_Rejected {
     RejectionReason reason;
 };
 
-using Reply = std::variant<Instruction_Accepted, Instruction_Triggered, Instruction_Rejected>;
+
+// Reasons why a Cancellation can be refused.
+enum class CancelRefusalReason {
+    NonExistingInstruction,         // Instruction does NOT exist, or belongs to another User.
+    AlreadyTriggered,
+    AlreadyCancelled
+};
+
+// Return-type when Cancellation of an Instruction is Successful.
+struct Cancellation_Successful {
+    int user_id;
+    int instruction_id;
+};
+
+// Return-type when Cancellation of an Instruction is Refused.
+struct Cancellation_Refused {
+    int user_id;
+    int instruction_id;
+    CancelRefusalReason reason;
+};
+
+
+using Reply = std::variant<Instruction_Accepted, Instruction_Triggered, Instruction_Rejected, Cancellation_Successful, Cancellation_Refused>;
