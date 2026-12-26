@@ -1,6 +1,7 @@
 #include <stdexcept>
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
 
 #include <unordered_map>
 
@@ -171,4 +172,82 @@ TriggerEngine::add_instruction(int user_id, const std::vector<Condition>& condit
 Instruction
 TriggerEngine::get_instruction(int instruction_id) const {
     return instructions[instruction_id];
+}
+
+bool
+TriggerEngine::trigger_or_wait(int instruction_id) {
+    Instruction& instruction = instructions[instruction_id];
+
+    std::optional<int> false_condition_index = find_farthest_false_condition(instruction.conditions);
+
+    if (false_condition_index == std::nullopt) {
+        instruction.waiting_condition = std::nullopt;
+        instruction.status = Status::Triggered;
+        return true;
+    }
+
+    instruction.waiting_condition = false_condition_index;
+    instruction.status = Status::Waiting;
+
+    const Condition& false_condition = instruction.conditions[*false_condition_index];
+    add_to_waiting_list(false_condition, instruction.id);
+
+    return false;
+}
+
+std::vector<Instruction_Triggered>
+TriggerEngine::change_price(int stock_id, int new_price) {
+    if (stock_id < 0 || stock_id >= static_cast<int>(prices.size())) {
+        throw std::invalid_argument("Stock ID not present in the list.");
+    }
+
+    if (new_price <= 0) {
+        throw std::invalid_argument("The Price for a Stock must be positive.");
+    }
+
+    int old_price = prices[stock_id];
+    prices[stock_id] = new_price;
+
+    std::vector<int> fetched_instruction_IDs{};
+
+    if (new_price > old_price) {
+        std::set<std::pair<int, int>>& set_to_iterate = waiting_lists[stock_id].waiting_to_rise;
+
+        if (set_to_iterate.empty()) return std::vector<Instruction_Triggered>{};
+
+        // First element strictly greater than {K, INT_MAX}.
+        auto just_greater_iterator = set_to_iterate.upper_bound({new_price, std::numeric_limits<int>::max()});
+
+        for (auto it = set_to_iterate.begin(); it != just_greater_iterator; ++it) {
+            fetched_instruction_IDs.push_back(it->second);
+        }
+
+        set_to_iterate.erase(set_to_iterate.begin(), just_greater_iterator);
+    }
+    else if (new_price < old_price) {
+        std::set<std::pair<int, int>>& set_to_iterate = waiting_lists[stock_id].waiting_to_fall;
+
+        if (set_to_iterate.empty()) return std::vector<Instruction_Triggered>{};
+
+        // First element greater than or equal to {K, INT_MIN}.
+        auto first_equal_or_greater_iterator = set_to_iterate.lower_bound({new_price, std::numeric_limits<int>::min()});
+
+        for (auto it = first_equal_or_greater_iterator; it != set_to_iterate.end(); ++it) {
+            fetched_instruction_IDs.push_back(it->second);
+        }
+
+        set_to_iterate.erase(first_equal_or_greater_iterator, set_to_iterate.end());
+    }
+
+    // Sort the IDs to process older instructions first.
+    std::sort(fetched_instruction_IDs.begin(), fetched_instruction_IDs.end());
+
+    std::vector<Instruction_Triggered> triggered_instructions{};
+    for (int instruction_id : fetched_instruction_IDs) {
+        if (trigger_or_wait(instruction_id)) {
+            triggered_instructions.push_back(Instruction_Triggered{instructions[instruction_id].user_id, instruction_id});
+        }
+    }
+
+    return triggered_instructions;
 }
