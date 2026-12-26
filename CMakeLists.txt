@@ -28,6 +28,7 @@ include(GoogleTest)
 add_executable(engine_tests
     tests/test_add_instruction.cpp
     tests/test_change_price.cpp
+    tests/test_cancel_instruction.cpp
 )
 target_compile_options(engine_tests PRIVATE -Wall -Wextra)
 target_link_libraries(engine_tests PRIVATE trigger_engine GTest::gtest_main)
