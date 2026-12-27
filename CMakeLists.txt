@@ -43,3 +43,10 @@ target_link_libraries(engine_tests PRIVATE trigger_engine GTest::gtest_main)
 
 # Discover the TESTs and register them with CTest.
 gtest_discover_tests(engine_tests)
+
+
+# Create the 'benchmark_change_price' executable, which measures the speed of the Engine.
+add_executable(benchmark_change_price benchmarks/benchmark_change_price.cpp)
+target_include_directories(benchmark_change_price PRIVATE tests)
+target_compile_options(benchmark_change_price PRIVATE -Wall -Wextra)
+target_link_libraries(benchmark_change_price PRIVATE trigger_engine)
