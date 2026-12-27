@@ -10,6 +10,13 @@ add_library(trigger_engine src/trigger_engine.cpp)
 target_include_directories(trigger_engine PUBLIC src)
 target_compile_options(trigger_engine PRIVATE -Wall -Wextra)
 
+# Extra checks that stop the program at the first memory mistake. They make it slower, so they are OFF by default.
+option(ENABLE_CHECKS "Build with memory checks" OFF)
+if(ENABLE_CHECKS)
+    target_compile_options(trigger_engine PUBLIC -g -D_GLIBCXX_ASSERTIONS -fsanitize=address,undefined -fno-sanitize-recover=all)
+    target_link_options(trigger_engine PUBLIC -fsanitize=address,undefined)
+endif()
+
 
 # Download GoogleTest Library (Fixed Version).
 include(FetchContent)
@@ -29,6 +36,7 @@ add_executable(engine_tests
     tests/test_add_instruction.cpp
     tests/test_change_price.cpp
     tests/test_cancel_instruction.cpp
+    tests/test_random_operations.cpp
 )
 target_compile_options(engine_tests PRIVATE -Wall -Wextra)
 target_link_libraries(engine_tests PRIVATE trigger_engine GTest::gtest_main)

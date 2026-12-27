@@ -50,18 +50,24 @@ enum class RejectionReason {
 struct Instruction_Accepted {
     int user_id;
     int instruction_id;
+
+    bool operator == (const Instruction_Accepted&) const = default;
 };
 
 // Return-type when an accepted Instruction is successful and Triggered.
 struct Instruction_Triggered {
     int user_id;
     int instruction_id;
+
+    bool operator == (const Instruction_Triggered&) const = default;
 };
 
 // Return-type when an Instruction is Rejected (Bad Instruction).
 struct Instruction_Rejected {
     int user_id;
     RejectionReason reason;
+
+    bool operator == (const Instruction_Rejected&) const = default;
 };
 
 
@@ -76,6 +82,8 @@ enum class CancelRefusalReason {
 struct Cancellation_Successful {
     int user_id;
     int instruction_id;
+
+    bool operator == (const Cancellation_Successful&) const = default;
 };
 
 // Return-type when Cancellation of an Instruction is Refused.
@@ -83,6 +91,8 @@ struct Cancellation_Refused {
     int user_id;
     int instruction_id;
     CancelRefusalReason reason;
+
+    bool operator == (const Cancellation_Refused&) const = default;
 };
 
 
