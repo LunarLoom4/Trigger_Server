@@ -202,7 +202,7 @@ TriggerEngine::change_price(int stock_id, int new_price) {
     std::vector<int> fetched_instruction_IDs{};
 
     if (new_price > old_price) {
-        std::set<std::pair<int, int>>& set_to_iterate = waiting_lists[stock_id].waiting_to_rise;
+        absl::btree_set<std::pair<int, int>>& set_to_iterate = waiting_lists[stock_id].waiting_to_rise;
 
         if (set_to_iterate.empty()) return std::vector<Instruction_Triggered>{};
 
@@ -218,7 +218,7 @@ TriggerEngine::change_price(int stock_id, int new_price) {
         }
     }
     else if (new_price < old_price) {
-        std::set<std::pair<int, int>>& set_to_iterate = waiting_lists[stock_id].waiting_to_fall;
+        absl::btree_set<std::pair<int, int>>& set_to_iterate = waiting_lists[stock_id].waiting_to_fall;
 
         if (set_to_iterate.empty()) return std::vector<Instruction_Triggered>{};
 

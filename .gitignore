@@ -1,7 +1,4 @@
-build/
-build-checks/
-build-profile/
-build-release/
+build*/
 
 practice/
 logs/

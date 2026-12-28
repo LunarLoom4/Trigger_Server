@@ -4,11 +4,26 @@ project(TriggerServer LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+set(ABSL_PROPAGATE_CXX_STD ON)
+
+
+# Downloads Abseil, the C++ library that contains the B-tree set (A Fixed Version is used).
+# Only the B-tree set and the parts it depends on are built.
+include(FetchContent)
+FetchContent_Declare(
+    abseil-cpp
+    GIT_REPOSITORY https://github.com/abseil/abseil-cpp.git
+    GIT_TAG 20260817.0
+    EXCLUDE_FROM_ALL
+)
+FetchContent_MakeAvailable(abseil-cpp)
+
 
 # The Engine is made a library, so the Server and the Tests can both use it.
 add_library(trigger_engine src/trigger_engine.cpp)
 target_include_directories(trigger_engine PUBLIC src)
 target_compile_options(trigger_engine PRIVATE -Wall -Wextra)
+target_link_libraries(trigger_engine PUBLIC absl::btree)
 
 # Extra checks that stop the program at the first memory mistake. They make it slower, so they are OFF by default.
 option(ENABLE_CHECKS "Build with memory checks" OFF)
@@ -19,7 +34,6 @@ endif()
 
 
 # Download GoogleTest Library (Fixed Version).
-include(FetchContent)
 FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git

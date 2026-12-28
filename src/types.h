@@ -3,7 +3,8 @@
 #include <optional>
 #include <variant>
 #include <vector>
-#include <set>
+
+#include "absl/container/btree_set.h"
 
 
 // Stages in the life of an Instruction.
@@ -33,8 +34,9 @@ struct Instruction {
 // Stored per Stock. Stores 'Instruction's that are in 'Waiting'.
 // Each entry is {Price Level, Instruction ID}, sorted by Level and then by ID.
 struct WaitingLists {
-    std::set<std::pair<int, int>> waiting_to_fall;
-    std::set<std::pair<int, int>> waiting_to_rise;
+    // It is a B-tree: One node holds many entries (~20-30) side by side, so a search visits only a few nodes.
+    absl::btree_set<std::pair<int, int>> waiting_to_fall;
+    absl::btree_set<std::pair<int, int>> waiting_to_rise;
 };
 
 
