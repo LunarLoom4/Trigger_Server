@@ -50,3 +50,9 @@ add_executable(benchmark_change_price benchmarks/benchmark_change_price.cpp)
 target_include_directories(benchmark_change_price PRIVATE tests)
 target_compile_options(benchmark_change_price PRIVATE -Wall -Wextra)
 target_link_libraries(benchmark_change_price PRIVATE trigger_engine)
+
+
+# Create the 'profile_change_price' executable, which 'perf' watches to find the slow parts of the Engine.
+add_executable(profile_change_price benchmarks/profile_change_price.cpp)
+target_compile_options(profile_change_price PRIVATE -Wall -Wextra)
+target_link_libraries(profile_change_price PRIVATE trigger_engine)
