@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
+#include <iterator>
 
 #include <unordered_map>
 
@@ -205,28 +206,32 @@ TriggerEngine::change_price(int stock_id, int new_price) {
 
         if (set_to_iterate.empty()) return std::vector<Instruction_Triggered>{};
 
-        // First element strictly greater than {K, INT_MAX}.
-        auto just_greater_iterator = set_to_iterate.upper_bound({new_price, std::numeric_limits<int>::max()});
+        if (new_price >= set_to_iterate.begin()->first) {
+            // First element strictly greater than {K, INT_MAX}.
+            auto just_greater_iterator = set_to_iterate.upper_bound({new_price, std::numeric_limits<int>::max()});
 
-        for (auto it = set_to_iterate.begin(); it != just_greater_iterator; ++it) {
-            fetched_instruction_IDs.push_back(it->second);
+            for (auto it = set_to_iterate.begin(); it != just_greater_iterator; ++it) {
+                fetched_instruction_IDs.push_back(it->second);
+            }
+
+            set_to_iterate.erase(set_to_iterate.begin(), just_greater_iterator);
         }
-
-        set_to_iterate.erase(set_to_iterate.begin(), just_greater_iterator);
     }
     else if (new_price < old_price) {
         std::set<std::pair<int, int>>& set_to_iterate = waiting_lists[stock_id].waiting_to_fall;
 
         if (set_to_iterate.empty()) return std::vector<Instruction_Triggered>{};
 
-        // First element greater than or equal to {K, INT_MIN}.
-        auto first_equal_or_greater_iterator = set_to_iterate.lower_bound({new_price, std::numeric_limits<int>::min()});
+        if (new_price <= std::prev(set_to_iterate.end())->first) {
+            // First element greater than or equal to {K, INT_MIN}.
+            auto first_equal_or_greater_iterator = set_to_iterate.lower_bound({new_price, std::numeric_limits<int>::min()});
 
-        for (auto it = first_equal_or_greater_iterator; it != set_to_iterate.end(); ++it) {
-            fetched_instruction_IDs.push_back(it->second);
+            for (auto it = first_equal_or_greater_iterator; it != set_to_iterate.end(); ++it) {
+                fetched_instruction_IDs.push_back(it->second);
+            }
+
+            set_to_iterate.erase(first_equal_or_greater_iterator, set_to_iterate.end());
         }
-
-        set_to_iterate.erase(first_equal_or_greater_iterator, set_to_iterate.end());
     }
 
     // Sort the IDs to process older instructions first.
