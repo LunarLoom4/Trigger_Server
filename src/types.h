@@ -20,6 +20,8 @@ struct Condition {
     int stock_id;
     int price_level;        // In 'Paise'.
     bool is_below;          // True means 'at or below', false means 'at or above'.
+
+    bool operator == (const Condition&) const = default;
 };
 
 // All the conditions of an Instruction must be true for it to be triggered.

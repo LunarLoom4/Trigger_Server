@@ -1,6 +1,6 @@
-#include "trigger_engine.h"
-
 #include <gtest/gtest.h>
+
+#include "trigger_engine.h"
 
 
 // Stock IDs and their Opening Prices in Paise.
