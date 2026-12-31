@@ -49,7 +49,12 @@ target_include_directories(trigger_engine PUBLIC src)
 target_link_libraries(trigger_engine PUBLIC absl::btree)
 
 # The messages between the Server and the other programs.
-add_library(messages src/bytes.cpp src/requests.cpp src/replies.cpp)
+add_library(messages
+    src/bytes.cpp
+    src/requests.cpp
+    src/replies.cpp
+    src/message_splitter.cpp
+)
 target_link_libraries(messages PUBLIC trigger_engine)
 
 
@@ -73,6 +78,7 @@ add_executable(message_tests
     tests/test_bytes.cpp
     tests/test_requests.cpp
     tests/test_replies.cpp
+    tests/test_message_splitter.cpp
 )
 target_link_libraries(message_tests PRIVATE messages GTest::gtest_main)
 gtest_discover_tests(message_tests)
