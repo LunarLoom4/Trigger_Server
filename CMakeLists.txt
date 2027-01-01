@@ -57,6 +57,21 @@ add_library(messages
 )
 target_link_libraries(messages PUBLIC trigger_engine)
 
+# The connection that carries bytes from one program to another.
+add_library(connection src/connection.cpp)
+target_link_libraries(connection PUBLIC messages)
+
+
+# ---------- Programs ----------
+
+# The Server, which will hold the Engine.
+add_executable(server_program programs/server.cpp)
+target_link_libraries(server_program PRIVATE connection)
+
+# The program that every User starts.
+add_executable(user_program programs/user.cpp)
+target_link_libraries(user_program PRIVATE connection)
+
 
 # ---------- Tests ----------
 
@@ -82,6 +97,13 @@ add_executable(message_tests
 )
 target_link_libraries(message_tests PRIVATE messages GTest::gtest_main)
 gtest_discover_tests(message_tests)
+
+# Tests of the connection. A test that waits forever is stopped after 10 seconds.
+add_executable(connection_tests
+    tests/test_connection.cpp
+)
+target_link_libraries(connection_tests PRIVATE connection GTest::gtest_main)
+gtest_discover_tests(connection_tests PROPERTIES TIMEOUT 10)
 
 
 # ---------- Benchmarks ----------
