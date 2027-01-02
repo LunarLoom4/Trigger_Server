@@ -6,6 +6,7 @@
 // The Port Number on which the Server waits for connections.
 const int SERVER_PORT = 9000;
 
+
 // One end of a connection between two programs. The connection is closed when this object is destroyed.
 class Connection {
 private:
@@ -16,9 +17,14 @@ public:
     explicit Connection(int socket_number);
     ~Connection();
 
-    // A connection can NOT be copied: Otherwise, two objects would close the same connection.
+    // A Connection Socket can NOT be copied: Otherwise, two Connection objects would close the same connection.
     Connection(const Connection&) = delete;
     Connection& operator = (const Connection&) = delete;
+
+    // A Connection Socket can be moved: We can transfer ownership of the connection to another Connection object.
+    Connection(Connection&& other) noexcept;
+
+    int get_socket_number() const;
 
     // Sends all the bytes to the other program. Throws std::runtime_error if the connection is lost.
     void send_bytes(const Bytes& bytes);
@@ -28,6 +34,7 @@ public:
     // Throws std::runtime_error if the connection is lost.
     Bytes receive_bytes();
 };
+
 
 // Used by the Server. Waits on a port for programs that want to connect.
 class Listener {
@@ -39,8 +46,11 @@ public:
     explicit Listener(int port);
     ~Listener();
 
+    // A Listening Socket can NOT be copied: Otherwise, two Listener objects would close the same listening socket.
     Listener(const Listener&) = delete;
     Listener& operator = (const Listener&) = delete;
+
+    int get_socket_number() const;
 
     int get_port() const;
 

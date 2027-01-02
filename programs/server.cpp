@@ -1,29 +1,18 @@
 #include <exception>
 #include <iostream>
 
-#include "connection.h"
-#include "print_bytes.h"
+#include "trigger_server.h"
 
 
-// The Server program. For now, it accepts ONE User and sends every byte back.
+// The Server program. It runs until it is stopped with Ctrl+C.
 int main() {
     try {
-        Listener listener(SERVER_PORT);
-        std::cout << "Waiting for a User on port " << SERVER_PORT << "..." << std::endl;
+        TriggerServer server(SERVER_PORT);
+        std::cout << "Waiting for Users on port " << SERVER_PORT << "..." << std::endl;
 
-        Connection user = listener.accept_connection();
-        std::cout << "A User has connected." << std::endl;
-
-        Bytes bytes = user.receive_bytes();
-        while (!bytes.empty()) {
-            print_bytes("Received:  ", bytes);
-            user.send_bytes(bytes);
-            print_bytes("Sent back: ", bytes);
-
-            bytes = user.receive_bytes();
+        while (true) {
+            server.handle_next_events();
         }
-
-        std::cout << "The User has left." << std::endl;
     }
     catch (const std::exception& error) {
         std::cerr << "Error: " << error.what() << std::endl;

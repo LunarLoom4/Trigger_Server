@@ -58,15 +58,23 @@ add_library(messages
 target_link_libraries(messages PUBLIC trigger_engine)
 
 # The connection that carries bytes from one program to another.
-add_library(connection src/connection.cpp)
+add_library(connection
+    src/linux_error.cpp
+    src/connection.cpp
+    src/watcher.cpp
+)
 target_link_libraries(connection PUBLIC messages)
+
+# The Server, which serves many Users at the same time.
+add_library(trigger_server src/trigger_server.cpp)
+target_link_libraries(trigger_server PUBLIC connection)
 
 
 # ---------- Programs ----------
 
-# The Server, which will hold the Engine.
+# The program that runs the Server.
 add_executable(server_program programs/server.cpp)
-target_link_libraries(server_program PRIVATE connection)
+target_link_libraries(server_program PRIVATE trigger_server)
 
 # The program that every User starts.
 add_executable(user_program programs/user.cpp)
@@ -104,6 +112,14 @@ add_executable(connection_tests
 )
 target_link_libraries(connection_tests PRIVATE connection GTest::gtest_main)
 gtest_discover_tests(connection_tests PROPERTIES TIMEOUT 10)
+
+# Tests of the Server with many Users.
+add_executable(server_tests
+    tests/test_watcher.cpp
+    tests/test_trigger_server.cpp
+)
+target_link_libraries(server_tests PRIVATE trigger_server GTest::gtest_main)
+gtest_discover_tests(server_tests PROPERTIES TIMEOUT 10)
 
 
 # ---------- Benchmarks ----------

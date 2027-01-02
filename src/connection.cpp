@@ -1,8 +1,6 @@
 #include <cerrno>
 #include <cstdint>
-#include <cstring>
 #include <stdexcept>
-#include <format>
 
 #include <string>
 
@@ -11,15 +9,10 @@
 #include <unistd.h>
 
 #include "connection.h"
+#include "linux_error.h"
 
 
 // ---------- Helper Functions ----------
-
-// Linux writes the reason of the last problem into 'errno'. This function turns it into an exception with a human-readable text.
-[[noreturn]] static void
-throw_error(const std::string& problem) {
-    throw std::runtime_error(std::format("{} : {}", std::strerror(errno), problem));
-}
 
 // Allocates a new, unconnected IPv4 TCP socket file descriptor from the OS.
 static int
@@ -54,7 +47,17 @@ address_of_port(int port) {
 Connection::Connection(int socket_number) : socket_number(socket_number) {}
 
 Connection::~Connection() {
-    ::close(socket_number);
+    // After a move, this object has no connection anymore.
+    if (socket_number != -1) ::close(socket_number);
+}
+
+Connection::Connection(Connection&& other) noexcept : socket_number(other.socket_number) {
+    other.socket_number = -1;
+}
+
+int
+Connection::get_socket_number() const {
+    return socket_number;
 }
 
 void
@@ -64,7 +67,7 @@ Connection::send_bytes(const Bytes& bytes) {
     std::size_t num_bytes_sent = 0;
 
     while (num_bytes_sent < bytes.size()) {
-        // Send N bytes of BUFFER data via the socket connection.
+        // Copy N bytes of BUFFER data into the 'Kernel Send Buffer' via the socket connection.
         // Returns the number of bytes sent or -1 for errors.
         const ssize_t bytes_sent = ::send(socket_number, bytes.data() + num_bytes_sent, bytes.size() - num_bytes_sent, MSG_NOSIGNAL);
 
@@ -134,6 +137,11 @@ Listener::Listener(int port) : socket_number(create_socket()) {
 
 Listener::~Listener() {
     ::close(socket_number);
+}
+
+int
+Listener::get_socket_number() const {
+    return socket_number;
 }
 
 // Queries the OS Kernel for the local port bound to this socket (essential when the bound port is not known).
